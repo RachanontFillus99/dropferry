@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Dropferry for PC</title>
+<meta name="viewport" content="width=device-width">
+<link rel="icon" href="icon">
+<style nonce="NONCE">
+:root{color-scheme:light dark;
+--ground:light-dark(#EEF4F3,#08151A);--panel:light-dark(#FFF,#10252C);--line:light-dark(#D3E0E0,#21404A);
+--ink:light-dark(#0A2A33,#E6F1F1);--quiet:light-dark(#46646C,#9AB6BB);--link:light-dark(#14596A,#86D3DF);
+--bad:light-dark(#B3261E,#FFB4A8);--orange:light-dark(#FF7133,#FF7D42);--on-orange:#2B1002;
+--sky1:light-dark(#B4D6DB,#051319);--sky2:light-dark(#E9F3F1,#12414D);--hill1:light-dark(#93B9BE,#0E333D);
+--hill2:light-dark(#5B8F98,#0A262E);--water1:light-dark(#1D6677,#0B4452);--water2:light-dark(#144F5E,#07323D)}
+[data-theme=light]{color-scheme:light}[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--ground);color:var(--ink);font:15px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+display:grid;grid-template-rows:auto minmax(0,1fr)}
+h1,h2,.sign{font-family:Bahnschrift,"Segoe UI Variable Display","Segoe UI",sans-serif;font-weight:700;margin:0}
+h1{font-size:30px;line-height:1.1}h2{font-size:18px}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+[hidden]{display:none!important}
+
+#sea{position:relative;height:210px;overflow:hidden;background:linear-gradient(var(--sky1),var(--sky2) 64%)}
+#sea svg{position:absolute;display:block}
+#hills{left:0;top:58px;width:100%;height:86px}
+.wave{left:-240px;width:calc(100% + 480px);height:84px}
+#wave1{top:128px;color:var(--water1)}#wave2{top:138px;color:var(--water2)}
+#ferry{top:88px;left:0;width:112px;height:54px;transform:translateX(calc(24px + (100vw - 160px)*var(--at,1)));
+transition:transform 1.4s cubic-bezier(.3,0,.15,1)}
+.sailing #wave1{animation:drift 4s linear infinite}.sailing #wave2{animation:drift 3s linear infinite reverse}
+.sailing #ferry g{animation:bob 2.6s ease-in-out infinite;transform-origin:50% 90%}
+@keyframes drift{to{transform:translateX(120px)}}
+@keyframes bob{0%,100%{transform:rotate(-1.2deg)}50%{transform:rotate(1.2deg)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+[data-motion="0"] *{animation:none!important;transition:none!important}
+#title{position:absolute;left:28px;top:18px}
+.icon{width:22px;height:22px;display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#tools{position:absolute;top:16px;right:22px;display:flex;gap:6px}
+#tools button{width:42px;height:42px;display:grid;place-items:center;border-radius:12px;color:var(--ink);background:color-mix(in srgb,var(--panel) 55%,transparent)}
+#tools button:hover{background:var(--panel)}
+#status{font-weight:600;margin-top:2px}
+#shores{position:absolute;left:28px;right:28px;bottom:12px;display:flex;justify-content:space-between;color:#fff;font-size:16px}
+
+main{display:grid;grid-template-columns:minmax(0,1fr) 320px;min-height:0}
+#got{overflow:auto;padding:22px 24px 32px 28px}
+aside{overflow:auto;padding:22px 28px 32px 4px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-bottom:16px}
+.bar h2,.bar #kinds{margin-right:auto}
+#kinds{display:flex;gap:2px}
+#kinds button{padding:6px 10px;border-radius:9px;color:var(--quiet);font-weight:600}
+#kinds button[aria-pressed=true]{background:var(--water1);color:#fff}
+#find{width:170px;padding:7px 12px;border:1px solid var(--line);border-radius:9px;background:var(--panel)}
+.choice{width:auto;padding:7px 8px;border:1px solid var(--line);border-radius:9px;background:var(--panel)}
+.pick{padding:7px 12px;border-radius:9px;border:1px solid var(--line);font-weight:600;color:var(--link)}
+#picked{position:sticky;top:-22px;z-index:3;display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;margin:0 -8px 14px;padding:8px 8px 8px 16px;border-radius:12px;background:var(--water1);color:#fff}
+#picked b{margin-right:auto;font-variant-numeric:tabular-nums}#picked button{padding:7px 8px;font-weight:600;border-radius:8px}#picked button:hover{background:#ffffff22}#picked button:disabled{opacity:.45;cursor:default}
+.picking .file .pic::after{content:"";position:absolute;top:10px;right:10px;width:26px;height:26px;border-radius:50%;border:2px solid #fff;background:#0007;display:grid;place-items:center;font:700 15px/1 "Segoe UI",sans-serif;color:var(--on-orange)}
+.picking .file[aria-pressed=true] .pic::after{content:"✓";background:var(--orange);border-color:var(--orange)}
+.file[aria-pressed=true]{box-shadow:0 0 0 3px var(--orange)}
+#files{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:14px}
+.file{display:block;width:100%;text-align:left;background:var(--panel);border-radius:14px;overflow:hidden;position:relative}
+.file .pic{display:grid;place-items:center;aspect-ratio:4/3;background:var(--line);overflow:hidden;color:var(--link)}
+.file img,.file video{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.file .ext{font-size:22px}
+.file:hover .pic{filter:brightness(1.06)}
+.file .text{display:block;padding:9px 12px 11px}
+.name{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.small{display:block;font-size:13px;color:var(--quiet);font-variant-numeric:tabular-nums}
+.file.fresh{box-shadow:0 0 0 3px var(--orange)}
+.empty{color:var(--quiet);max-width:46ch}
+
+.main{display:block;width:100%;background:var(--orange);color:var(--on-orange);font-weight:700;padding:15px 18px;border-radius:14px;text-align:left}
+.main:hover{filter:brightness(1.05)}.main:active,.plain:active{transform:scale(.98)}
+.plain{display:block;width:100%;background:var(--panel);font-weight:600;padding:13px 18px;border-radius:14px;text-align:left}
+aside section{margin-bottom:28px}aside h2{margin-bottom:10px}aside p{color:var(--quiet);font-size:13.5px;margin:10px 0}
+#to{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);margin-bottom:10px}
+.list{background:var(--panel);border-radius:14px;margin:0;padding:0;list-style:none}
+.list li{display:flex;align-items:center;gap:8px;padding:9px 6px 9px 16px}
+.list li+li{border-top:1px solid var(--line)}
+.list div{min-width:0;flex:1}
+#devices{margin-bottom:10px}
+.x{width:36px;height:36px;border-radius:9px;color:var(--quiet);font-size:18px;flex:none}.x:hover{background:var(--line)}
+progress{width:100%;height:5px;accent-color:var(--orange);display:block;margin-top:6px}
+#write{margin-top:10px}
+textarea{font:inherit;color:inherit;width:100%;margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--ground);resize:vertical}
+.text-button{color:var(--link);font-weight:600;padding:6px 0}
+
+dialog{border:0;padding:0;border-radius:18px;background:var(--panel);color:inherit;max-width:min(1100px,94vw);max-height:94vh}
+dialog::backdrop{background:#031015cc}
+#look{width:max-content;min-width:min(660px,94vw)}
+#look .big .ext{font-size:44px;color:var(--link)}#look .big{display:grid;place-items:center;background:var(--water2);min-height:200px}
+#look img,#look video{display:block;max-width:100%;max-height:calc(94vh - 130px)}
+#look footer{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:12px 20px}
+#look footer>div{flex:1 1 180px;min-width:0}
+#look footer button{font-weight:600;color:var(--link);padding:8px 0}#look footer .danger{color:var(--bad)}
+#qr,#sure,#text{padding:24px;width:380px}#qr p,#sure p,#text p{color:var(--quiet);margin:10px 0}#qr .plain,#sure .plain,#text .plain{background:var(--ground);margin-top:10px}#check{white-space:pre;font-size:52px;line-height:1.1;letter-spacing:.06em}#ask .main{margin-top:16px}#qr img{display:block;width:100%;margin:14px 0;background:#fff;border-radius:10px;image-rendering:pixelated}
+#settings{padding:24px 0 0;width:560px;overflow:hidden}#settings[open]{display:flex;flex-direction:column}#settings>h2{padding:0 24px 14px;font-size:22px}
+#settings>div{overflow:auto;padding:0 24px 8px}#settings h3 .icon{width:18px;height:18px}#settings h3{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--link);margin:14px 0 2px}
+.row{display:flex;align-items:center;gap:20px;min-height:52px;padding:8px 0;border-bottom:1px solid var(--line)}
+.row>span:first-child{flex:1;min-width:0}.row label,.row b{display:block;font-weight:600}.row small{display:block;color:var(--quiet);font-size:13px;overflow-wrap:anywhere}
+.row select,.row input[type=text]{width:180px;flex:none;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--ground)}
+.row button{flex:none;font-weight:600;color:var(--link);padding:8px 0}
+.switch{appearance:none;flex:none;width:46px;height:26px;margin:0;border-radius:13px;background:var(--quiet);position:relative;cursor:pointer;transition:background .15s}
+.switch::after{content:"";position:absolute;top:4px;left:4px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s}
+.switch:checked{background:light-dark(#1D6677,#3A9DB0)}.switch:checked::after{transform:translateX(20px)}
+#settings>.end{display:flex;justify-content:flex-end;padding:14px 24px 18px}#settings .end button{font-weight:600;color:var(--link);padding:6px 0}
+#over{position:fixed;inset:10px;border:5px solid var(--orange);border-radius:20px;background:color-mix(in srgb,var(--ground) 82%,transparent);
+display:grid;place-items:center;pointer-events:none;z-index:5;font-size:28px}
+#note{position:fixed;inset:auto auto 24px 28px;margin:0;border:0;background:var(--ink);color:var(--ground);padding:11px 18px;border-radius:12px;font-weight:600;max-width:60ch;z-index:9}
+@media(max-width:820px){main{display:block;overflow:auto}#got,aside{overflow:visible;padding:20px}}
+</style>
+<body>
+<svg hidden><symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2.5 2.5H19a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol><symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M10.1 5.3L10.4 2.7L13.6 2.7L13.9 5.3L15.5 5.9L17.4 4.3L19.7 6.6L18.1 8.5L18.7 10.1L21.3 10.4L21.3 13.6L18.7 13.9L18.1 15.5L19.7 17.4L17.4 19.7L15.5 18.1L13.9 18.7L13.6 21.3L10.4 21.3L10.1 18.7L8.5 18.1L6.6 19.7L4.3 17.4L5.9 15.5L5.3 13.9L2.7 13.6L2.7 10.4L5.3 10.1L5.9 8.5L4.3 6.6L6.6 4.3L8.5 5.9z"/></symbol><symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8.5M6.8 6.6a7.5 7.5 0 1 0 10.4 0"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7.5 2.8v5.4c0 4.6-3 8-7.5 9.8-4.5-1.8-7.5-5.2-7.5-9.8V5.8z"/><path d="M8.8 11.8l2.3 2.3 4.2-4.4"/></symbol><symbol id="i-look" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/></symbol><symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3.5v11M7.5 10.5L12 15l4.5-4.5M4 19.5h16"/></symbol><symbol id="i-up" viewBox="0 0 24 24"><path d="M12 15.5v-11M7.5 9L12 4.5 16.5 9M4 19.5h16"/></symbol><symbol id="i-about" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 7.8v.1"/></symbol></svg>
+<header id="sea">
+  <svg id="hills" viewBox="0 0 900 86" preserveAspectRatio="none" aria-hidden="true">
+    <path fill="var(--hill1)" d="M0 86V38L100 6 200 33 300 18 400 57 500 43 600 61 700 23 800 3 900 25V86z"/>
+    <path fill="var(--hill2)" d="M0 86V31L100 51 200 45 300 68 400 79 500 82 600 80 700 68 800 54 900 36V86z"/></svg>
+  <svg class="wave" id="wave1" aria-hidden="true"><defs><pattern id="w1" width="120" height="84" patternUnits="userSpaceOnUse"><path fill="currentColor" d="M0 6q30-8 60 0t60 0V84H0z"/></pattern></defs><rect width="100%" height="84" fill="url(#w1)"/></svg>
+  <svg id="ferry" viewBox="0 0 104 50" aria-hidden="true"><g>
+    <rect x="58.2" y="1" width="7.3" height="10" fill="var(--orange)"/><path fill="#FAFCFC" d="M39.5 4h16.7v8H39.5zM20.8 11h62.4v11H20.8zM10.4 21h83.2v8H10.4zM0 26h104L93.6 50H10.4z"/>
+    <path fill="var(--orange)" d="M1.7 30h100.6l-2.2 5H3.9z"/><path fill="#0D3340" d="M41.6 6h12.5v3H41.6zM24.5 14.5h4.4v4h-4.4zm7 0h4.4v4h-4.4zm7 0h4.4v4h-4.4zm7 0h4.4v4h-4.4zm7 0h4.4v4h-4.4zm7 0h4.4v4h-4.4zm7 0h4.4v4h-4.4zm7 0h4.4v4h-4.4z"/></g></svg>
+  <svg class="wave" id="wave2" aria-hidden="true"><defs><pattern id="w2" width="120" height="84" patternUnits="userSpaceOnUse"><path fill="currentColor" d="M0 5q30 9 60 0t60 0V84H0z"/></pattern></defs><rect width="100%" height="84" fill="url(#w2)"/></svg>
+  <div id="title"><h1>Dropferry</h1><div id="status" role="status">Opening…</div></div>
+  <div id="tools"><button id="folder" title="Open the folder" aria-label="Open the folder"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg></button><button id="set" title="Settings" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-gear"/></svg></button><button id="quit" title="Quit Dropferry" aria-label="Quit Dropferry"><svg class="icon" aria-hidden="true"><use href="#i-power"/></svg></button></div>
+  <div id="shores" class="sign"><span id="phone">Phone</span><span>This PC</span></div>
+</header>
+<main>
+  <div id="got">
+    <div class="bar"><h2>From your phone</h2>
+      <input id="find" type="search" placeholder="Search by name" aria-label="Search by name"><button id="pick" class="pick">Select</button></div>
+    <div class="bar"><div id="kinds"><button data-kind="all" aria-pressed="true">All</button><button data-kind="image" aria-pressed="false">Photos</button><button data-kind="video" aria-pressed="false">Videos</button><button data-kind="document" aria-pressed="false">Documents</button><button data-kind="other" aria-pressed="false">Other</button></div>
+      <select id="since" class="choice" aria-label="When"><option value="0">Any time</option><option value="1">Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select><select id="order" class="choice" aria-label="Order"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="name">Name A–Z</option><option value="size">Largest first</option></select></div>
+    <div id="picked" hidden><b role="status"></b><button data-many="all">Select all</button><button data-many="copy">Copy</button><button data-many="recycle">Delete</button><button data-many="stop">Done</button></div>
+    <div id="files"></div><p id="none" class="empty" hidden></p>
+  </div>
+  <aside>
+    <section><h2>Send to your phone</h2>
+      <select id="to" aria-label="Send to" hidden></select>
+      <button class="main" id="choose">Choose files</button><button class="plain" id="write">Write or paste text</button><input id="picker" type="file" multiple hidden>
+      <p>Or drop files and folders anywhere in this window, or paste a picture or files with Ctrl+V. Then download them in Dropferry on the phone.</p>
+      <ul id="waiting" class="list" hidden></ul></section>
+    <section><h2>Connected devices</h2><ul id="devices" class="list" hidden></ul>
+      <button class="plain" id="connect">Connect a phone or iPad</button></section>
+    
+  </aside>
+</main>
+<dialog id="look"><div class="big"></div><footer><div><span class="name"></span><span class="small"></span></div>
+  <button data-do="open">Open</button><button data-do="copy">Copy</button><button data-do="folder">Show in folder</button><button data-do="recycle" class="danger">Delete</button><button data-close>Close</button></footer></dialog>
+<dialog id="qr"><div id="scan"><h2>Connect a phone or iPad</h2><p>Use the same network as this PC. Open Dropferry on the phone and scan this code.</p>
+  <img id="qrimage" alt="QR code"><p id="other" hidden>No camera at hand? <span id="seen">Choose <b></b> under “Nearby” on the phone, or type </span><span id="typed">Type </span><b id="address"></b> there.</p><p id="left" role="status"></p><button class="main" id="again" hidden>Make a new code</button>
+  <button class="plain" data-close>Close</button></div>
+  <div id="ask" hidden><h2>Connect <span id="who"></span>?</h2><p>Your phone shows this number:</p><div id="check" class="sign"></div><p id="where"></p><p>Only say yes if the number is the same. It will be able to put files on this PC and set the clipboard.</p>
+  <button class="main" id="yes">Yes, same number</button><button class="plain" id="no">No</button></div>
+</dialog>
+<dialog id="text"><h2>Send text to your phone</h2><textarea id="words" rows="7" aria-label="Text"></textarea><p>It arrives as a small text file.</p><button class="main" id="sendtext">Send</button><button class="plain" data-close>Cancel</button></dialog>
+<dialog id="settings"><h2>Settings</h2><div>
+  <h3><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>Safety</h3>
+  <div class="row"><span><small>Always on: every transfer is encrypted, only devices you connected get in, and no history is kept.</small></span></div>
+  <div class="row"><span><label for="s-clipboard">Phones may put text on the clipboard</label></span><input type="checkbox" role="switch" class="switch" id="s-clipboard" data-set="clipboard"></div>
+  <div class="row"><span><b>Disconnect all devices</b><small>If a phone is lost, for example. Nothing gets in until you connect again.</small></span><button id="nobody">Disconnect all</button></div>
+  <h3><svg class="icon" aria-hidden="true"><use href="#i-look"/></svg>Look</h3>
+  <div class="row"><span><label for="s-language">Language</label></span><select id="s-language" data-set="language"><option value="system">Same as Windows</option><option value="en" lang="en">English</option><option value="nb" lang="nb">Norsk</option><option value="th" lang="th">ไทย</option></select></div>
+  <div class="row"><span><label for="s-theme">Colours</label></span><select id="s-theme" data-set="theme"><option value="system">Same as Windows</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
+  <div class="row"><span><label for="s-motion">Moving waves and ferry</label></span><input type="checkbox" role="switch" class="switch" id="s-motion" data-set="motion"></div>
+  <h3><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>Receiving</h3>
+  <div class="row"><span><b>Folder for new files</b><small id="place"></small></span><button id="move">Change</button></div>
+  <div class="row"><span><label for="s-notify">Notify me when files arrive</label><small>Text that lands on the clipboard is always announced.</small></span><input type="checkbox" role="switch" class="switch" id="s-notify" data-set="notify"></div>
+  <div class="row"><span><label for="s-login">Start with Windows</label><small>Off means that nothing can arrive until you open Dropferry.</small></span><input type="checkbox" role="switch" class="switch" id="s-login" data-set="login"><button id="login">Open Windows Settings</button></div>
+  <div class="row"><span><label for="s-name">Name of this PC</label><small>Shown when you connect a phone. Phones that are already connected keep the old name.</small></span><input type="text" id="s-name" data-set="name" maxlength="40" autocomplete="off" spellcheck="false"></div>
+  <h3><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg>Sending</h3>
+  <div class="row"><span><label for="s-keep">Delete files the phone never fetched after</label><small>Only the copy that waits for the phone is deleted, never your own file.</small></span><select id="s-keep" data-set="keep"><option value="1">1 day</option><option value="7">7 days</option><option value="30">30 days</option></select></div>
+  <h3><svg class="icon" aria-hidden="true"><use href="#i-about"/></svg>About</h3>
+  <div class="row"><span><b id="version"></b></span><button id="help">Help</button><button id="privacy">Privacy</button></div>
+  </div><div class="end"><button data-close>Done</button></div></dialog>
+<dialog id="sure"><h2></h2><p></p><button class="main" id="do"></button><button class="plain" data-close>Cancel</button></dialog>
+<div id="over" class="sign" hidden>Drop to send to your phone</div>
+<div id="note" role="alert" popover="manual"></div>
+<script nonce="NONCE">
+const WORDS = WORDS_HERE
+const say = (text, ...values) => { let i = 0; return (WORDS[text] ?? text).replace(/\{\}/g, () => values[i++]) }
+{ // The texts below are English; this puts the chosen language in their place.
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+  while (walk.nextNode()) { const n = walk.currentNode, text = n.data.trim(); if (WORDS[text] && !n.parentElement.closest('script,style')) n.data = n.data.replace(text, () => WORDS[text]) }
+  for (const e of document.querySelectorAll('[aria-label],[placeholder],[alt],[title]')) for (const a of ['aria-label', 'placeholder', 'alt', 'title']) if (WORDS[e.getAttribute(a)]) e.setAttribute(a, WORDS[e.getAttribute(a)])
+}
+const $ = s => document.querySelector(s), sea = $('#sea')
+let state = null, kind = 'all', known = null, fresh = new Set(), open = null, sending = [], noteTimer, lastDrawn = '', at = 1
+
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
+const LANG = {nb: 'nb-NO', th: 'th-TH'}[document.documentElement.lang] ?? []
+const size = n => { const u = ['B', 'KB', 'MB', 'GB']; let i = 0; while (n >= 1000 && i < 3) { n /= 1000; i++ } return (i && n < 10 ? n.toFixed(1) : Math.round(n)) + ' ' + u[i] }
+const when = t => { const d = new Date(t * 1000), today = new Date().toDateString() === d.toDateString()
+  return today ? d.toLocaleTimeString(LANG, {hour: '2-digit', minute: '2-digit', hourCycle: 'h23'}) : d.toLocaleDateString(LANG, {day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric'}) }
+const DOCUMENT = /\.(pdf|docx?|xlsx?|pptx?|od[tsp]|rtf|txt|md|csv|epub|pages|numbers|key)$/i
+const group = f => f.type.startsWith('image/') ? 'image' : f.type.startsWith('video/') ? 'video' : DOCUMENT.test(f.name) ? 'document' : 'other'
+const ORDERS = {new: (a, b) => b.time - a.time, old: (a, b) => a.time - b.time, name: (a, b) => a.name.localeCompare(b.name, undefined, {numeric: true}), size: (a, b) => b.size - a.size}
+let picking = false, picks = new Set(), lastPick = null, shown = []
+const view = f => 'view/' + f.id.split('/').map(encodeURIComponent).join('/') + '?' + f.time
+const files = n => n === 1 ? say('1 file') : say('{} files', n)
+function note(text) { $('#note').textContent = text; $('#note').hidePopover(); $('#note').showPopover(); clearTimeout(noteTimer); noteTimer = setTimeout(() => $('#note').hidePopover(), 6000) }
+async function act(what, id = '') {
+  try { const r = await fetch(what, {method: 'POST', headers: {'X-Dropferry': '1'}, body: id}); if (!r.ok) throw Error(say(await r.text())); return true }
+  catch (e) { note(e.message); return false }
+}
+
+function picture(f) {
+  const box = el('span', 'pic'), label = el('span', 'ext sign', (f.name.match(/\.([a-z0-9]{1,5})$/i)?.[1] || say('File')).toUpperCase())
+  const g = group(f)
+  if ((g !== 'image' && g !== 'video') || f.type === 'image/svg+xml') { box.append(label); return box }
+  const m = document.createElement(g === 'image' ? 'img' : 'video')
+  m.onerror = () => m.replaceWith(label)   // e.g. HEIC, which Edge cannot draw
+  if (g === 'image') { m.loading = 'lazy'; m.alt = '' } else { m.preload = 'metadata'; m.muted = true }
+  m.src = view(f) + (g === 'video' ? '#t=0.1' : '')
+  box.append(m); return box
+}
+function drawFiles() {
+  const words = $('#find').value.trim().toLowerCase()
+  const days = +$('#since').value, start = new Date(); start.setHours(0, 0, 0, 0); start.setDate(start.getDate() - days + 1)
+  const list = state.files.filter(f => (kind === 'all' || group(f) === kind) && (!days || f.time * 1000 >= start) && f.name.toLowerCase().includes(words)).sort(ORDERS[$('#order').value])
+  shown = list
+  const visible = new Set(list.map(f => f.id))   // never act on a file that cannot be seen
+  for (const id of picks) if (!visible.has(id)) picks.delete(id)
+  drawPicked()
+  const key = JSON.stringify([list.map(f => [f.id, f.time]), [...fresh]])
+  if (key === lastDrawn) return
+  lastDrawn = key
+  const focused = document.activeElement?.dataset?.id
+  $('#files').replaceChildren(...list.map(f => {
+    const b = el('button', 'file' + (fresh.has(f.id) ? ' fresh' : '')); b.dataset.id = f.id; b.title = f.name
+    const t = el('span', 'text'); t.append(el('span', 'name', f.name), el('span', 'small', size(f.size) + ' · ' + when(f.time)))
+    b.append(picture(f), t); b.onclick = e => press(f, e); b.onkeydown = e => { if (e.key === 'Delete' && !picking) remove(f) }; return b
+  }))
+  drawPicked()
+  if (focused) [...$('#files').children].find(b => b.dataset.id === focused)?.focus()
+  $('#none').hidden = list.length > 0
+  $('#none').textContent = state.files.length ? say('No files match.') : state.devices.length ? say('Nothing yet. Send a photo from Dropferry on your phone and it shows up here.') : say('Connect your phone first. Then everything you send shows up here.')
+}
+function drawPicked() {
+  $('#files').classList.toggle('picking', picking); $('#picked').hidden = !picking; $('#pick').hidden = picking
+  for (const b of $('#files').children) picking ? b.setAttribute('aria-pressed', picks.has(b.dataset.id)) : b.removeAttribute('aria-pressed')
+  if (!picking) return
+  const total = shown.filter(f => picks.has(f.id)).reduce((a, f) => a + f.size, 0), all = shown.length && picks.size === shown.length
+  $('#picked b').textContent = picks.size ? files(picks.size) + ' · ' + size(total) : say('Choose files')
+  $('[data-many=all]').textContent = say(all ? 'Select none' : 'Select all')
+  for (const what of ['copy', 'recycle']) $(`[data-many=${what}]`).disabled = !picks.size
+}
+function press(f, e) {
+  if (!picking && !e.ctrlKey && !e.shiftKey) return look(f)
+  picking = true
+  const from = shown.findIndex(x => x.id === lastPick), to = shown.findIndex(x => x.id === f.id)
+  if (e.shiftKey && from >= 0) for (const x of shown.slice(Math.min(from, to), Math.max(from, to) + 1)) picks.add(x.id)
+  else if (!picks.delete(f.id)) picks.add(f.id)
+  lastPick = f.id; drawPicked()
+}
+function stopPicking() { picking = false; picks.clear(); lastPick = null; drawPicked() }
+function pickAll() { const all = picks.size === shown.length; picks = new Set(all ? [] : shown.map(f => f.id)); drawPicked() }
+async function many(what) {
+  const ids = shown.filter(f => picks.has(f.id)).map(f => f.id); if (!ids.length) return
+  if (await act(what, JSON.stringify(ids))) note(what === 'many/copy' ? say('{} copied. Paste with Ctrl+V.', files(ids.length)) : say('In the Recycle Bin: {}', files(ids.length)))
+  if (what === 'many/recycle') { picks.clear(); await refresh(); if (!picks.size) stopPicking() }
+}
+$('#pick').onclick = () => { picking = true; drawPicked(); $('[data-many=all]').focus() }
+$('#picked').onclick = e => ({all: pickAll, copy: () => many('many/copy'), recycle: () => many('many/recycle'), stop: stopPicking})[e.target.dataset.many]?.()
+addEventListener('keydown', e => {
+  if (document.querySelector('dialog[open]') || e.target.closest('input,select,textarea')) return
+  if (e.key === 'a' && e.ctrlKey) { e.preventDefault(); if (!shown.length) return; picking = true; if (picks.size !== shown.length) pickAll(); else drawPicked() }
+  else if (picking && e.key === 'Escape') stopPicking()
+  else if (picking && e.key === 'Delete') many('many/recycle')
+  else if (picking && e.key === 'c' && e.ctrlKey) many('many/copy')
+})
+function drawWaiting() {
+  const rows = sending.map(s => { const li = el('li'), d = el('div'), p = document.createElement('progress'); p.value = s.done; d.append(el('span', 'name', s.name), p); li.append(d); return li })
+  for (const w of state.waiting) {
+    const li = el('li'), d = el('div'), x = el('button', 'x', '✕')
+    d.append(el('span', 'name', w.name), el('span', 'small', size(w.size) + (w.to ? ' · ' + say('for {}', w.to) : '')))
+    x.title = say('Stop offering {}', w.name); x.setAttribute('aria-label', x.title)
+    x.onclick = async () => { await act('unsend', w.id); refresh() }
+    li.append(d, x); rows.push(li)
+  }
+  $('#waiting').hidden = !rows.length; $('#waiting').replaceChildren(...rows)
+}
+function drawSea() {
+  let text = say(state.devices.length ? 'Ready' : 'Connect a phone to start')
+  if (sending.length) { const all = sending.reduce((a, s) => a + s.size, 0) || 1; at = 1 - sending.reduce((a, s) => a + s.done * s.size, 0) / all; text = say('Copying {}', files(sending.length)) }
+  else if (state.coming.length) { at = .55; text = say('Receiving {}', state.coming.length === 1 ? state.coming[0].name + ' · ' + size(state.coming[0].size) : files(state.coming.length)) }
+  else if (fresh.size) { at = 1; text = say('{} just arrived', files(fresh.size)) }
+  $('#status').textContent = text
+  sea.classList.toggle('sailing', !!(sending.length || state.coming.length))
+  $('#ferry').style.setProperty('--at', at)
+}
+function drawRest() {
+  const all = state.devices
+  $('#phone').textContent = all.length === 1 ? all[0].name : say('Your devices')
+  const to = $('#to'), options = [['', say('All devices')], ...all.map(d => [d.id, d.name])], key = JSON.stringify(options)
+  to.hidden = all.length < 2
+  if (to.dataset.key !== key) {
+    const old = to.value; to.dataset.key = key; to.replaceChildren(...options.map(([id, name]) => new Option(name, id)))
+    to.value = options.some(o => o[0] === old) ? old : ''
+    $('#devices').replaceChildren(...all.map(d => {
+      const li = el('li'), t = el('div'), x = el('button', 'x', '✕')
+      t.append(el('span', 'name', d.name), el('span', 'small', say('Connected {}', when(d.added))))
+      x.title = say('Disconnect {}', d.name); x.setAttribute('aria-label', x.title)
+      x.onclick = () => sure(say('Disconnect {}?', d.name), say('It can no longer send files here. To use it again, scan a new code.'), say('Disconnect'), async () => { await act('forget', d.id); refresh() })
+      li.append(t, x); return li
+    }))
+    $('#devices').hidden = !all.length
+  }
+  drawPairing()
+}
+let paired = null, sawAsking = false
+function drawPairing() {
+  if (!$('#qr').open) return
+  const {left, asking} = state.pairing
+  if (paired !== null && state.devices.length > paired) { note(say('{} is connected.', state.devices.at(-1).name)); return $('#qr').close() }
+  $('#ask').hidden = !asking; $('#scan').hidden = !!asking
+  if (asking) { $('#who').textContent = asking.name; $('#check').textContent = asking.check.replace(/^(...)(...)$/, '$1 $2'); $('#where').textContent = say('Address on your network: {}', asking.address); $('#yes').dataset.id = asking.id; if (!sawAsking) $('#no').focus() }
+  sawAsking = !!asking
+  $('#other').hidden = !left || !state.address; $('#seen').hidden = !state.seen; $('#typed').hidden = !!state.seen; $('#seen b').textContent = state.seen || ''; $('#address').textContent = state.address
+  $('#qrimage').hidden = !left; $('#again').hidden = !!left
+  $('#left').textContent = left ? say('This code works once, for another {} seconds.', left) : say('This code is no longer valid.')
+}
+async function newCode() {
+  try {
+    const r = await fetch('pair', {method: 'POST', headers: {'X-Dropferry': '1'}, body: ''}); if (!r.ok) throw Error(await r.text())
+    URL.revokeObjectURL($('#qrimage').src); const picture = await r.text(); $('#qrimage').src = URL.createObjectURL(new Blob([picture], {type: 'image/svg+xml'}))
+  } catch (e) { note(say('The code could not be made. {}', e.message)) }
+  await refresh()
+}
+function sure(title, text, button, go) {
+  $('#sure h2').textContent = title; $('#sure p').textContent = text; $('#do').textContent = button
+  $('#do').onclick = () => { $('#sure').close(); go() }; $('#sure').showModal()
+}
+async function refresh() {
+  try { state = await (await fetch('state')).json() } catch { $('#status').textContent = say('Close this window and open Dropferry again'); return }
+  const ids = new Set(state.files.map(f => f.id))
+  if (known) for (const f of state.files) if (!known.has(f.id)) { fresh.add(f.id); setTimeout(() => { fresh.delete(f.id); draw() }, 60000) }
+  for (const id of fresh) if (!ids.has(id)) fresh.delete(id)
+  known = ids; draw()
+}
+function draw() { drawFiles(); drawWaiting(); drawSea(); drawRest(); drawSettings() }
+function drawSettings() {
+  if (!$('#settings').open) return
+  $('#place').textContent = state.inbox; $('#version').textContent = 'Dropferry · ' + say('Version {}', state.version)
+  $('#s-login').hidden = state.login === null; $('#login').hidden = state.login !== null; $('#nobody').hidden = !state.devices.length
+  for (const e of document.querySelectorAll('[data-set]')) {
+    const value = {login: state.login, name: state.name}[e.dataset.set] ?? state.settings[e.dataset.set]
+    if (e.type === 'checkbox') e.checked = !!value; else if (e !== document.activeElement) e.value = value   // not while it is being typed in
+  }
+}
+function settings() { $('#settings').showModal(); drawSettings() }
+$('#set').onclick = settings
+$('#settings').onchange = async e => {
+  const key = e.target.dataset.set; if (!key) return
+  if (key === 'language' && sending.length) { e.target.blur(); drawSettings(); return note(say('Wait until the files are sent.')) }
+  const value = e.target.type === 'checkbox' ? e.target.checked : key === 'keep' ? +e.target.value : e.target.value
+  const saved = await act('setting', JSON.stringify([key, value]))
+  if (saved && key === 'theme') document.documentElement.dataset.theme = value
+  if (saved && key === 'motion') document.documentElement.dataset.motion = +value
+  if (saved && key === 'language') { sessionStorage.settings = '1'; return location.reload() }
+  e.target.blur(); await refresh()
+}
+for (const id of ['help', 'privacy']) $('#' + id).onclick = () => act(id)
+$('#nobody').onclick = () => sure(say('Disconnect all devices?'), say('None of them can send files here any more, and files that wait for them are removed. Your own files stay.'), say('Disconnect all'), async () => { if (await act('forget/all')) note(say('All devices are disconnected.')); refresh() })
+$('#login').onclick = () => act('setting/login')
+
+function look(f) {
+  fresh.delete(f.id); draw()
+  open = f
+  const big = $('#look .big'), p = picture(f), m = p.querySelector('img,video')
+  if (m?.tagName === 'VIDEO') { m.controls = true; m.muted = false; m.preload = 'auto' }
+  if (m) m.loading = 'eager'
+  big.replaceChildren(...p.childNodes)
+  $('#look .name').textContent = f.name; $('#look .small').textContent = size(f.size) + ' · ' + when(f.time) + (f.program ? ' · ' + say('Not a type that is safe to open from here, so look at it in the folder') : '')
+  $('#look [data-do=open]').hidden = f.program
+  $('#look').showModal(); $(f.program ? '#look [data-do=folder]' : '#look [data-do=open]').focus()
+}
+$('#look').onclick = async e => {
+  if (e.target.id === 'look') return $('#look').close()
+  const what = e.target.dataset.do
+  if (!what) return
+  if (what === 'recycle') return remove(open)
+  if (await act(what, open.id) && what === 'copy') note(say('Copied. Paste it with Ctrl+V.'))
+}
+async function remove(f) {
+  if (await act('recycle', f.id)) { $('#look').close(); note(say('In the Recycle Bin: {}', f.name)); refresh() }
+}
+$('#look').onclose = () => $('#look .big').replaceChildren()
+$('#look').onkeydown = e => {
+  if (e.key === 'Delete') return remove(open)
+  const step = {ArrowRight: 1, ArrowLeft: -1}[e.key]; if (!step || e.target.tagName === 'VIDEO') return
+  const all = [...$('#files').children].map(b => state.files.find(f => f.id === b.dataset.id)).filter(Boolean)
+  const next = all[all.findIndex(f => f.id === open.id) + step]; if (next) { $('#look').close(); look(next) }
+}
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close())
+$('#kinds').onclick = e => { if (!e.target.dataset.kind) return; kind = e.target.dataset.kind; for (const b of $('#kinds').children) b.setAttribute('aria-pressed', b === e.target); drawFiles() }
+$('#find').oninput = $('#since').onchange = $('#order').onchange = drawFiles
+$('#folder').onclick = () => act('inbox')
+$('#quit').onclick = () => sure(say('Quit Dropferry?'), say('Your phone cannot reach this PC until you open Dropferry again.'), say('Quit'), async () => { await act('quit'); window.close() })
+$('#connect').onclick = async () => { paired = state.devices.length; $('#qrimage').hidden = true; $('#ask').hidden = true; $('#scan').hidden = false; $('#qr').showModal(); await newCode() }
+$('#again').onclick = newCode
+$('#yes').onclick = async () => { await act('pair/yes', $('#yes').dataset.id); refresh() }
+$('#no').onclick = async () => { await act('pair/no', $('#yes').dataset.id); refresh() }
+$('#qr').onclose = () => { paired = null; act('pair/stop'); URL.revokeObjectURL($('#qrimage').src); $('#qrimage').removeAttribute('src') }
+
+function send(list) {   // [name with folder, File]; two at a time
+  const to = $('#to').value, jobs = list.map(([name, file]) => ({name, file, size: file.size, done: 0}))
+  sending.push(...jobs); draw()
+  const next = () => { const job = jobs.shift(); if (!job) return
+    const x = new XMLHttpRequest(), path = job.name.split('/').map(encodeURIComponent).join('/')
+    x.open('PUT', 'send/' + path + '?to=' + encodeURIComponent(to)); x.setRequestHeader('X-Dropferry', '1')
+    x.upload.onprogress = e => { if (e.lengthComputable && e.total) job.done = e.loaded / e.total; draw() }
+    x.onloadend = async () => { sending = sending.filter(s => s !== job); if (x.status !== 201) note(say('{} was not sent. {}', job.name, say(x.responseText))); else at = 0; await refresh(); next() }
+    x.send(job.file) }
+  next(); next()
+}
+$('#choose').onclick = () => $('#picker').click()
+$('#picker').onchange = e => { send([...e.target.files].map(f => [f.name, f])); e.target.value = '' }
+const stamp = () => { const d = new Date(), two = n => String(n).padStart(2, '0'); return [d.getFullYear(), two(d.getMonth() + 1), two(d.getDate())].join('-') + ' ' + [d.getHours(), d.getMinutes(), d.getSeconds()].map(two).join('.') }
+function write(text = '') { if (!state?.devices.length) return note(say('Connect a phone first.')); $('#words').value = text; $('#text').showModal(); $('#words').focus() }
+$('#write').onclick = () => write()
+$('#sendtext').onclick = () => {
+  const text = $('#words').value; if (!text.trim()) return $('#words').focus()
+  $('#text').close(); send([[say('Text') + ' ' + stamp() + '.txt', new Blob(['\ufeff' + text], {type: 'text/plain'})]])   // the mark at the start makes iOS show all alphabets
+}
+addEventListener('paste', e => {
+  if (e.target.closest?.('input,textarea') || document.querySelector('dialog[open]')) return
+  const list = [...e.clipboardData.files], text = e.clipboardData.getData('text/plain')
+  if (list.length) { if (!state?.devices.length) return note(say('Connect a phone first.')); send(list.map(f => [list.length === 1 && f.name === 'image.png' ? say('Picture') + ' ' + stamp() + '.png' : f.name, f])) }
+  else if (text.trim()) write(text)
+})
+$('#move').onclick = async () => {
+  try {
+    const r = await fetch('inbox/choose', {method: 'POST', headers: {'X-Dropferry': '1'}, body: ''}), answer = await r.text(); if (!r.ok) throw Error(say(answer))
+    if (answer) { known = null; await refresh(); note(say('New files go to {}. Earlier ones stay where they are.', answer)) }
+  } catch (e) { note(e.message) }
+}
+let depth = 0
+const hasFiles = e => e.dataTransfer?.types.includes('Files')
+addEventListener('dragenter', e => { if (hasFiles(e)) { depth++; $('#over').hidden = false } })
+addEventListener('dragleave', e => { if (hasFiles(e) && --depth <= 0) { depth = 0; $('#over').hidden = true } })
+addEventListener('dragover', e => e.preventDefault())
+addEventListener('drop', async e => {
+  e.preventDefault(); depth = 0; $('#over').hidden = true
+  if (!hasFiles(e)) return
+  const found = [], entries = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry?.()).filter(Boolean)
+  const walk = async entry => {
+    if (entry.isFile) found.push([entry.fullPath.slice(1), await new Promise((y, n) => entry.file(y, n))])
+    else { const reader = entry.createReader(); let some; while ((some = await new Promise((y, n) => reader.readEntries(y, n))).length) for (const s of some) await walk(s) }
+  }
+  try { for (const entry of entries) await walk(entry) } catch { note(say('Some files could not be read.')) }
+  if (found.length) send(found)
+})
+addEventListener('contextmenu', e => { if (!e.target.closest('input,textarea')) e.preventDefault() })
+refresh().then(() => { if (sessionStorage.settings) { delete sessionStorage.settings; settings(); $('#s-language').focus() } }); setInterval(() => { if (!sending.length) refresh() }, 2000); setInterval(() => { if ($('#qr').open) refresh() }, 700)
+</script>
+</body>
+</html>

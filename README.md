@@ -1,11 +1,33 @@
 # Dropferry
 
-Files straight between an iPhone or iPad and a Windows PC. This repository holds the website and the Windows installer.
+Files straight between an iPhone or iPad and a Windows PC, over your own network. No account, no cloud, no history.
 
-- [Website](https://dropferry.fillus.no/)
-- [Support](https://dropferry.fillus.no/support.html)
-- [Privacy](https://dropferry.fillus.no/privacy.html)
+![Dropferry on a PC](pc/store/pictures/1-main.png)
 
-Security problems: please write to post@fillus.no before you tell others.
+- **[Website and download](https://dropferry.fillus.no/)**, [support](https://dropferry.fillus.no/support.html), [privacy](https://dropferry.fillus.no/privacy.html)
+- [How it protects you, and how to report a security problem](SECURITY.md)
+- [What is new](CHANGELOG.md)
 
-The installer is `Dropferry-Setup.exe`, version 1.0.0. SHA-256: `c1d173a40f939a90fc11d50546e4eb35f933c1bb8d701d87ab34e17ecf4f18fb`
+The iPhone and iPad app is not in the App Store yet.
+
+## What is where
+
+| Folder | What it is |
+|---|---|
+| `ios/` | The app for iPhone and iPad (SwiftUI), [more](ios/README.md) |
+| `pc/` | The program for Windows (Python, with its window in Edge), the installer and the Microsoft Store package |
+| `store/` | Texts and pictures for the App Store |
+| the files next to this one | The website |
+
+## Try the PC program from source
+
+```
+cd pc
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+.venv\Scripts\python app.py
+```
+
+Tests: `python -m unittest test_app test_lan` in `pc/`. On Windows they use the clipboard.
+
+The installer on the website is `Dropferry-Setup.exe`, version 1.0.0. SHA-256: `c1d173a40f939a90fc11d50546e4eb35f933c1bb8d701d87ab34e17ecf4f18fb`

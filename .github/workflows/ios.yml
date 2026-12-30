@@ -1,0 +1,189 @@
+# Builds and tests the iPhone and iPad app on a Mac. By hand, and every second month by itself, because a TestFlight
+# build stops working after 90 days. That part waits until the variable TESTFLIGHT is "on" and the four secrets are here.
+name: iOS
+on:
+  schedule:
+    - cron: "17 5 1 1-11/2 *"  # 1 January, March, May… always to TestFlight
+  workflow_dispatch:
+    inputs:
+      testflight:
+        description: Sign and upload to TestFlight (needs the four secrets in ios/README.md)
+        type: boolean
+        default: false
+      only_upload:
+        description: Skip the simulators, when exactly this app has just passed them
+        type: boolean
+        default: false
+      store_pictures:
+        description: Test on a 13-inch iPad and put full-size pictures for the App Store in the log
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.event_name != 'schedule' || vars.TESTFLIGHT == 'on'
+    runs-on: macos-26
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - run: brew install xcodegen && xcodegen
+      - name: Start a real Dropferry PC server for the tests
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" install -q -r ../pc/requirements.txt
+          # One for each simulator, so that both can be tested at the same time.
+          for pc in pc:8918 pc2:8919; do
+            work="$RUNNER_TEMP/${pc%:*}"
+            DROPFERRY_PORT=${pc#*:} nohup "$RUNNER_TEMP/venv/bin/python" -X faulthandler ci_pc.py "$work" > "$work.log" 2>&1 &
+          done
+          for work in "$RUNNER_TEMP/pc" "$RUNNER_TEMP/pc2"; do
+            for i in $(seq 40); do [ -s "$work/link" ] && break; sleep 1; done
+            sed 's/&f=.*//' "$work/link" || { pkill -ABRT -f "ci_pc.py $work\$"; sleep 1; cat "$work.log"; exit 1; }
+          done
+      - run: DF_WORK="$RUNNER_TEMP/pc" swift test --package-path Core
+      - name: Compile for the simulator
+        # Signed "to run locally": without it the App Group is missing and the app cannot start.
+        run: >
+          xcodebuild build -project PocketDrop.xcodeproj -scheme PocketDrop -derivedDataPath build/dd
+          -destination 'generic/platform=iOS Simulator' CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual
+      - name: Start the app on an iPhone and an iPad simulator and take pictures
+        if: ${{ !inputs.only_upload }}
+        timeout-minutes: 14
+        env:
+          STORE: ${{ inputs.store_pictures }}
+        run: |
+          shoot() {  # simulator id, picture name; DEMO_SERVER shows the main screen without a PC
+            xcrun simctl terminate "$1" dev.fillus.pocketdrop 2>/dev/null || true
+            xcrun simctl launch "$1" dev.fillus.pocketdrop
+            sleep 8
+            # Fails if the app has crashed.
+            xcrun simctl spawn "$1" launchctl list | grep dev.fillus.pocketdrop
+            shoot_only "$1" "$2"
+          }
+          shoot_only() {
+            xcrun simctl io "$1" screenshot "build/$2.png"
+            sips -s format jpeg -s formatOptions 50 -Z 900 "build/$2.png" --out "build/$2.jpg" >/dev/null
+            # Also in the log, for whoever can read logs but not download artifacts.
+            echo "PICTURE $2 $(base64 -i "build/$2.jpg" | tr -d '\n')"
+            case "$STORE $2" in true*-setup|true*-main|true*-dark|true*-select)
+              sips -s format jpeg -s formatOptions 88 "build/$2.png" --out "build/$2-full.jpg" >/dev/null
+              base64 -i "build/$2-full.jpg" | tr -d '\n' | fold -w 40000 | while read -r line || [ -n "$line" ]; do echo "STORE $2 $line"; done;;
+            esac
+          }
+          arrived() {
+            for i in $(seq 30); do [ -f "$pc/inbox/From the phone.txt" ] && break; sleep 1; done
+            if ! grep -q ahoy "$pc/inbox/From the phone.txt"; then shoot_only "$1" "$2-failed"; return 1; fi
+          }
+          fresh_link() { rm -f "$pc/link"; sleep 2; rm -rf "$pc/inbox/"*; }
+          trip() {  # kind of device, folder of its PC server, port of that
+            kind=$1 pc="$RUNNER_TEMP/$2" port=$3 name="${1// /-}"
+            id=$(xcrun simctl list devices available -j | jq -r --arg kind "$kind" '[.devices[][] | select(.name | startswith($kind))][0].udid')
+            xcrun simctl bootstatus "$id" -b
+            xcrun simctl status_bar "$id" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 || true
+            xcrun simctl install "$id" "$APP"
+            xcrun simctl privacy "$id" grant photos-add dev.fillus.pocketdrop
+            photos() { find "$HOME/Library/Developer/CoreSimulator/Devices/$id/data/Media/DCIM" -type f -iname '*.png' 2>/dev/null; }
+            before=$(photos | wc -l)
+            shoot "$id" "$name-setup"
+            export SIMCTL_CHILD_DEMO_SERVER=https://demo.invalid/demoTOKENdemoTOKEN/
+            shoot "$id" "$name-main"
+            xcrun simctl ui "$id" appearance dark
+            shoot "$id" "$name-dark"
+            SIMCTL_CHILD_DEMO_SCREEN=settings shoot "$id" "$name-settings"
+            SIMCTL_CHILD_DEMO_SCREEN=select shoot "$id" "$name-select"
+            unset SIMCTL_CHILD_DEMO_SERVER
+            # The whole trip with the real PC server: connect, send a file and a text, fetch the waiting file.
+            fresh_link
+            SIMCTL_CHILD_TEST_LINK=$(cat "$pc/link") shoot "$id" "$name-paired"
+            if ! arrived "$id" "$name-paired"; then
+              # Once, on 30 December 2026, neither simulator reached a PC server on a new Mac. Is it the server?
+              curl -skm 5 -o /dev/null -w "server on 127.0.0.1: %{http_code}\n" "https://127.0.0.1:$port/" || true
+              host=$(sed 's/.*h=//; s/[,&].*//' "$pc/link")
+              curl -skm 5 -o /dev/null -w "server on $host: %{http_code}\n" "https://$host:$port/" || true
+              tail -20 "$pc.log"
+              echo "SECOND TRY"
+              fresh_link
+              SIMCTL_CHILD_TEST_LINK=$(cat "$pc/link") shoot "$id" "$name-paired"
+              arrived "$id" "$name-paired"
+            fi
+            # The picture from the PC is now in Photos.
+            for i in $(seq 20); do [ "$(photos | wc -l)" -gt "$before" ] && break; sleep 1; done
+            photos; [ "$(photos | wc -l)" -gt "$before" ] || { shoot_only "$id" "$name-photos-failed"; exit 1; }
+            for i in $(seq 20); do [ -z "$(find "$pc/data/outbox" -type f)" ] && break; sleep 1; done
+            find "$pc/data/outbox" -type f; test -z "$(find "$pc/data/outbox" -type f)"
+            # The same without the QR code: the app finds the PC in the list, and both show a number.
+            fresh_link
+            SIMCTL_CHILD_TEST_NEARBY=$port shoot "$id" "$name-nearby"
+            arrived "$id" "$name-nearby"
+            # Deleted and installed again, as people do when something is wrong.
+            xcrun simctl uninstall "$id" dev.fillus.pocketdrop
+            xcrun simctl install "$id" "$APP"
+            xcrun simctl privacy "$id" grant photos-add dev.fillus.pocketdrop
+            fresh_link
+            SIMCTL_CHILD_TEST_LINK=$(cat "$pc/link") shoot "$id" "$name-again"
+            arrived "$id" "$name-again"
+            # Trying the app without a PC, as Apple's reviewer does.
+            SIMCTL_CHILD_TEST_EXAMPLE=1 shoot "$id" "$name-example"
+            for file in Welcome.txt Fjord.png; do
+              find "$HOME/Library/Developer/CoreSimulator/Devices/$id/data/Containers/Data/Application" -path "*Documents/$file" | grep .
+            done
+          }
+          export APP=build/dd/Build/Products/Debug-iphonesimulator/PocketDrop.app
+          # Each into its own file: the pictures are long lines that would get mixed up.
+          (trip "iPhone" pc 8918) > build/one.log 2>&1 & one=$!
+          [ "$STORE" = true ] && pad="iPad Pro 13" || pad="iPad mini"
+          (trip "$pad" pc2 8919) > build/two.log 2>&1 & two=$!
+          good=0; wait $one || good=1; wait $two || good=1
+          cat build/one.log build/two.log
+          exit $good
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        if: always()
+        with:
+          name: screens
+          path: ios/build/*.png
+          retention-days: 7
+      - name: Archive and upload
+        if: inputs.testflight || github.event_name == 'schedule'
+        env:
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          key="$RUNNER_TEMP/key.p8"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEY_P8" > "$key"
+          auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID")
+          # Not signed here: that would make a new development certificate on every new Mac, and Apple allows only
+          # a few. The export signs with Apple's cloud certificate, and takes what the app may do from this signature.
+          xcodebuild archive -project PocketDrop.xcodeproj -scheme PocketDrop -destination 'generic/platform=iOS' \
+            -archivePath build/PocketDrop.xcarchive CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$((GITHUB_RUN_NUMBER + 1000))"  # above the builds from before this repository
+          app=build/PocketDrop.xcarchive/Products/Applications/PocketDrop.app
+          for part in Share:$app/PlugIns/PocketDropShare.appex App:$app; do
+            sed 's/$(APP_GROUP_ID)/group.dev.fillus.pocketdrop/' "Generated/${part%%:*}.entitlements" > "build/${part%%:*}.entitlements"
+            codesign --force --sign - --entitlements "build/${part%%:*}.entitlements" --generate-entitlement-der "${part#*:}"
+          done
+          options() { cat > build/export.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>$1</string>
+            <key>teamID</key><string>$TEAM_ID</string>
+          </dict></plist>
+          PLIST
+          }
+          # First to a file, to see that both parts still share their folder. Then to Apple.
+          for where in export upload; do
+            options $where
+            xcodebuild -exportArchive -archivePath build/PocketDrop.xcarchive -exportPath "build/$where" \
+              -exportOptionsPlist build/export.plist "${auth[@]}" > build/export.log 2>&1 ||
+              { grep -i "error" build/export.log | sed -E 's/Apple (Distribution|Development): [^"]*/Apple \1: …/g'; exit 1; }  # this log is public
+            [ $where = upload ] && break
+            unzip -q build/export/*.ipa -d build/ipa
+            for part in build/ipa/Payload/*.app build/ipa/Payload/*.app/PlugIns/*.appex; do
+              codesign -d --entitlements - --xml "$part" 2>/dev/null | plutil -convert xml1 -o - - | tee /dev/stderr | grep -q group.dev.fillus.pocketdrop
+            done
+          done

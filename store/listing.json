@@ -1,0 +1,43 @@
+{
+  "subtitle": "Files between phone and PC",
+  "privacyPolicyUrl": "https://dropferry.fillus.no/privacy.html",
+  "category": "UTILITIES",
+  "copyright": "2026 Fillus",
+  "version": {
+    "promotionalText": "Photos, videos and whole folders, straight between your iPhone or iPad and your Windows PC. No account, no cloud, no cable.",
+    "keywords": "file transfer,windows,pc,wifi,photos,video,send,share,folder,computer,local,private,transfer photos",
+    "supportUrl": "https://dropferry.fillus.no/support.html",
+    "marketingUrl": "https://dropferry.fillus.no",
+    "description": [
+      "Dropferry carries files between your iPhone or iPad and your Windows PC over your own network. The files go straight from one device to the other. There is no account, no cloud and no server in the middle.",
+      "",
+      "What you can do:",
+      "• Send photos, videos, documents and whole folders to your PC",
+      "• Send files from the PC back to your iPhone or iPad",
+      "• Save photos and videos to Photos with one tap",
+      "• Send from any app with the share button",
+      "• Leave the app while a big file is on its way",
+      "• Copy text or a link straight to the PC's clipboard",
+      "• Filter the list, and save, share or delete several files at once",
+      "",
+      "Built to be safe:",
+      "• Every transfer is encrypted, and the app only talks to the exact PC you connected",
+      "• A new device gets in only after you say yes on the PC",
+      "• Three ways to connect: scan a code, pick the PC from a list, or type its address",
+      "• You can remove a device on the PC at any time",
+      "",
+      "You need the free Dropferry program on your Windows PC. Get it at dropferry.fillus.no. Both devices must be on the same network. You can try the app without a PC first."
+    ]
+  },
+  "reviewNotes": [
+    "Dropferry has no accounts and no login. It normally works with our free Windows program (https://dropferry.fillus.no) on the same network.",
+    "",
+    "To review it without a PC, open the app and tap \"Try it without a PC\" on the first screen. Sending, receiving, saving to Photos, sharing, filtering and selecting several files then work with example files, and nothing leaves the device. Settings > \"Stop trying\" ends it.",
+    "",
+    "The local network permission is used only to find and reach the PC the user chooses. The camera is used only to scan the connection code. The Photos permission only adds pictures, and only when the user asks."
+  ],
+  "pictures": {
+    "APP_IPHONE_61": ["iPhone-1-dark.jpg", "iPhone-2-select.jpg", "iPhone-3-setup.jpg"],
+    "APP_IPAD_PRO_3GEN_129": ["iPad-1-main.jpg", "iPad-2-select.jpg"]
+  }
+}

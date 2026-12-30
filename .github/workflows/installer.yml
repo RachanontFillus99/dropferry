@@ -1,0 +1,90 @@
+# Makes the PC installer, installs it on a clean Windows, uses it and removes it again.
+name: Installer
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Make a draft release with the tested installer. Nobody else sees it until it is published by hand
+        type: boolean
+        default: false
+  push:
+    paths: [pc/**, .github/workflows/installer.yml]
+permissions:
+  contents: read
+jobs:
+  build:
+    outputs:
+      hash: ${{ steps.build.outputs.hash }}
+      version: ${{ steps.build.outputs.version }}
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
+        with: {python-version: "3.13"}
+      - run: pip install -q --require-hashes -r pc/installer/requirements.txt
+      - name: Build
+        id: build
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path pc/app.py -Pattern '^VERSION = "([\d.]+)"').Matches[0].Groups[1].Value
+          "version=$v" >> $env:GITHUB_OUTPUT
+          pyinstaller --noconfirm --log-level WARN --windowed --name Dropferry --icon pc/dropferry.ico `
+            --add-data "pc/app.html;." --add-data "pc/dropferry.png;." --add-data "pc/dropferry.ico;." pc/app.py
+          if ($LASTEXITCODE) { exit 1 }
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Select-Object -Last 3 }
+          & $iscc /Qp "/DVersion=$v" pc/installer/setup.iss
+          if ($LASTEXITCODE) { exit 1 }
+          Get-Item out/Dropferry-Setup.exe | Format-List Name, Length
+          $hash = (Get-FileHash out/Dropferry-Setup.exe).Hash; $hash
+          "hash=$hash" >> $env:GITHUB_OUTPUT
+      - name: Install, use and remove it
+        shell: pwsh
+        run: |
+          function Run($file, $arguments) { $p = Start-Process $file $arguments -PassThru; if (-not $p.WaitForExit(90000)) { throw "$file hangs" }; if ($p.ExitCode) { throw "$file $($p.ExitCode)" } }
+          $setup = "$PWD\out\Dropferry-Setup.exe"
+          Run $setup "/VERYSILENT /SUPPRESSMSGBOXES /LOG=$PWD\setup.log"
+          $exe = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' | ? DisplayName -like 'Dropferry*').DisplayIcon; $exe
+          $links = 'Programs', 'Startup', 'Desktop' | % { Join-Path ([Environment]::GetFolderPath($_)) 'Dropferry for PC.lnk' }
+          $links += Join-Path ([Environment]::GetFolderPath('SendTo')) 'Dropferry.lnk'
+          $links | % { if (-not (Test-Path $_)) { throw "missing $_" } }
+          netsh advfirewall firewall show rule name="Dropferry for PC" verbose
+          Start-Process $exe --background
+          python pc/installer/try_installed.py; if ($LASTEXITCODE) { exit 1 }
+          # What "Send to" in Explorer does, with a file and a folder.
+          New-Item 'send me' -ItemType Directory | Out-Null; 'x' > 'send me/in here.txt'; 'x' > 'a file.txt'
+          Run $exe "--send `"$PWD\a file.txt`" `"$PWD\send me`""
+          $names = (Get-ChildItem "$env:LOCALAPPDATA\DropferryApp\outbox\*\*.txt").Name; $names
+          if ('a file.txt' -notin $names -or 'send me - in here.txt' -notin $names) { throw 'Send to did not work' }
+          # Installing over a running one keeps the connected phones.
+          Run $setup "/VERYSILENT /SUPPRESSMSGBOXES"
+          if (Get-Process Dropferry -ErrorAction SilentlyContinue) { throw 'still running' }
+          if ((Get-Content "$env:LOCALAPPDATA\DropferryApp\devices.json" -Raw) -notmatch 'CI phone') { throw 'forgot the phone' }
+          Start-Process $exe --background; Start-Sleep 5
+          Run (Join-Path (Split-Path $exe) 'unins000.exe') '/VERYSILENT /SUPPRESSMSGBOXES'
+          Start-Sleep 3
+          $left = @($links) + "$env:LOCALAPPDATA\DropferryApp" + $exe | ? { Test-Path $_ }
+          if ($left -or (Get-Process Dropferry -ErrorAction SilentlyContinue)) { throw "left behind: $left" }
+          netsh advfirewall firewall show rule name="Dropferry for PC" > $null; if (-not $LASTEXITCODE) { throw 'firewall opening left' }
+          if (-not (Test-Path "$env:USERPROFILE\Downloads\Dropferry\hello.txt")) { throw 'received files must stay' }
+          'removed cleanly'; exit 0
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with: {name: Dropferry-Setup, path: out/Dropferry-Setup.exe, retention-days: 30}
+  release:
+    needs: build
+    if: inputs.release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          gh run download "$GITHUB_RUN_ID" -n Dropferry-Setup
+          echo "${{ needs.build.outputs.hash }}  Dropferry-Setup.exe" | sha256sum -c
+          printf '%s\n' "Dropferry for Windows 10 and 11, 64-bit. You also need the app on your iPhone or iPad." "" "The program is not signed yet, so Windows may warn you on the first start." "" "[What is new](https://github.com/$GITHUB_REPOSITORY/blob/main/CHANGELOG.md)" "" "SHA-256: \`${{ needs.build.outputs.hash }}\`" > notes.md
+          gh release create "v${{ needs.build.outputs.version }}" Dropferry-Setup.exe --draft --target "$GITHUB_SHA" --title "Dropferry for Windows ${{ needs.build.outputs.version }}" --notes-file notes.md

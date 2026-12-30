@@ -1,0 +1,3 @@
+cryptography>=45
+qrcode>=8
+pyinstaller>=6.11

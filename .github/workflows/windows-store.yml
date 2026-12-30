@@ -1,0 +1,75 @@
+# Makes the package for the Microsoft Store, installs it on a clean Windows, uses it and removes it again.
+# Nothing is sent to the Store. The package is under Artifacts on the run's page.
+name: Windows Store
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
+        with: {python-version: "3.13"}
+      - run: pip install -q --require-hashes -r pc/installer/requirements.txt
+      - name: Build
+        run: |
+          $v = (Select-String -Path pc/app.py -Pattern '^VERSION = "([\d.]+)"').Matches[0].Groups[1].Value
+          pyinstaller --noconfirm --log-level WARN --windowed --name Dropferry --icon pc/dropferry.ico `
+            --add-data "pc/app.html;." --add-data "pc/dropferry.png;." --add-data "pc/dropferry.ico;." pc/app.py
+          if ($LASTEXITCODE) { exit 1 }
+          ./pc/store/build.ps1 -Version $v
+          Get-FileHash out/Dropferry.msix | Format-List
+      - name: Install, use and remove it
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $id = Get-Content pc/store/identity.json -Raw | ConvertFrom-Json
+          $kit = Get-Content out/kit.txt
+          # A signature that only this machine trusts, on a copy.
+          Copy-Item out/Dropferry.msix out/test.msix
+          $cert = New-SelfSignedCertificate -Type Custom -Subject $id.publisher -KeyUsage DigitalSignature -CertStoreLocation Cert:\CurrentUser\My `
+            -TextExtension '2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}'
+          [IO.File]::WriteAllBytes("$PWD/out/test.cer", (Get-Item "Cert:\CurrentUser\My\$($cert.Thumbprint)").RawData)
+          Import-Certificate out/test.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          & "$kit\signtool.exe" sign /q /fd SHA256 /sha1 $cert.Thumbprint out/test.msix; if ($LASTEXITCODE) { throw 'signtool' }
+          Import-Module Appx -UseWindowsPowerShell -WarningAction SilentlyContinue
+          Add-AppxPackage (Resolve-Path out/test.msix).Path
+          $family = (Get-AppxPackage $id.name).PackageFamilyName; $family
+          $place = (Get-AppxPackage $id.name).InstallLocation
+          $data = "$env:LOCALAPPDATA\Packages\$family\LocalCache\Local\DropferryApp"
+          $rules = @(Get-NetFirewallApplicationFilter | ? { $_.Program -like '*Dropferry*.exe' })
+          $rules | Format-Table Program
+          if ($rules.Count -lt 2) { throw 'firewall not open' }
+          Start-Process "shell:AppsFolder\$family!Dropferry"
+          python pc/installer/try_installed.py $data; if ($LASTEXITCODE) { exit 1 }
+          if (Test-Path "$env:LOCALAPPDATA\DropferryApp") { throw 'wrote outside its own folder' }
+          # A click on a notification opens the running one and does not start another.
+          Start-Process 'dropferry-pc:open'; Start-Sleep 8
+          $all = @(Get-Process Dropferry, DropferryStart -ErrorAction SilentlyContinue); $all | Format-Table Name, Path
+          if ($all.Count -ne 1) { throw "$($all.Count) copies running" }
+          if ($all[0].Path -notlike "$place*") { throw 'not the installed one' }
+          $all | Stop-Process -Force
+          Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Start-Sleep 3
+          Remove-AppxPackage (Get-AppxPackage $id.name).PackageFullName
+          Start-Sleep 3
+          if (Test-Path "$data\devices.json") { throw 'keys left behind' }
+          if (-not (Test-Path "$env:USERPROFILE\Downloads\Dropferry\hello.txt")) { throw 'received files must stay' }
+          'removed cleanly'
+      - name: Microsoft's own check
+        continue-on-error: true
+        run: |
+          $tool = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe"
+          if (-not (Test-Path $tool)) { 'not on this machine'; exit 0 }
+          & $tool reset | Out-Null
+          & $tool test -appxpackagepath (Resolve-Path out/test.msix).Path -reportoutputpath "$PWD\out\check.xml" | Select-Object -Last 5
+          [xml]$report = Get-Content out/check.xml
+          "Overall: $($report.REPORT.OVERALL_RESULT)"
+          $report.SelectNodes('//TEST') | ? { $_.RESULT.InnerText -ne 'PASS' } | % { "$($_.NAME): $($_.RESULT.InnerText)"; $_.MESSAGES.MESSAGE.TEXT }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+        with: {name: Dropferry-Store, path: out/Dropferry.msix, retention-days: 30}

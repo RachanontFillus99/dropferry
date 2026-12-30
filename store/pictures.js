@@ -1,0 +1,11 @@
+// Makes the App Store pictures from full-size simulator pictures in /tmp/store/in (ios.yml with store_pictures prints them in its log).
+const {chromium}=require('playwright'),fs=require('fs');
+const shots={iPhone:[['dark','Straight to your PC','Photos, videos and whole folders','dark',0,2622],['select','Pick many at once','Save, share or delete several files together','dark',1010,2622],['setup','No account.<br>No cloud.','Scan the code and say yes on the PC','light',0,1690]],
+iPad:[['main','Straight to your PC','Photos, videos and whole folders','light',0,2060],['select','Pick many at once','Save, share or delete several files together','dark',0,2060]]};
+const dev=[['iPhone',1206,2622],['iPad',2064,2752]];
+(async()=>{const b=await chromium.launch();for(const [d,w,h] of dev){let n=0;for(const [k,t,s,c,y0,y1] of shots[d]){n++;const f=fs.readdirSync('/tmp/store/in').find(x=>x.startsWith(d)&&x.includes('-'+k+'.'));if(!f){console.log('missing',d,k);continue}
+const img='data:image/jpeg;base64,'+fs.readFileSync('/tmp/store/in/'+f,'base64');const pad=d=='iPad',dark=c=='dark';
+const p=await b.newPage({viewport:{width:w,height:h}});await p.setContent(`<style>*{margin:0;box-sizing:border-box}body{width:${w}px;height:${h}px;overflow:hidden;background:${dark?'linear-gradient(#0b2f39,#1d6677)':'linear-gradient(#b4d6db,#e9f3f1)'};color:${dark?'#e6f1f1':'#0a2a33'};font-family:system-ui;text-align:center;position:relative}
+h1{font-size:${pad?132:108}px;font-weight:800;line-height:1.05;padding:${pad?130:130}px 60px 0;letter-spacing:-1px}p{font-size:${pad?56:48}px;line-height:1.3;margin:28px auto 0;padding:0 80px}
+.c{position:absolute;overflow:hidden;left:50%;transform:translateX(-50%);top:${Math.max(pad?480:600,Math.round((pad?420:480)+(h-(pad?420:480)-(y1-y0)*(pad?1700:1010)/w)/2))}px;height:${Math.round((y1-y0)*(pad?1700:1010)/w)}px;width:${pad?1700:1010}px;box-sizing:content-box;border-radius:${pad?56:120}px;border:${pad?18:14}px solid #06161b}img{position:absolute;left:0;width:100%;top:${-Math.round(y0*(pad?1700:1010)/w)}px}</style><h1>${t}</h1><p>${s}</p><div class="c"><img src="${img}"></div>`);
+await p.waitForFunction(()=>document.images[0].complete);await p.screenshot({path:`/tmp/store/out/${d}-${n}-${k}.jpg`,type:'jpeg',quality:92});await p.close();console.log(d,k)}}await b.close()})()

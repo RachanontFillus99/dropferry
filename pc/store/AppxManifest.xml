@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What Windows needs to know to run Dropferry from the Microsoft Store. build.ps1 fills in the words in capitals. -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+         xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+         xmlns:desktop2="http://schemas.microsoft.com/appx/manifest/desktop/windows10/2"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap uap3 desktop desktop2 rescap">
+  <Identity Name="IDENTITY_NAME" Publisher="IDENTITY_PUBLISHER" Version="IDENTITY_VERSION" ProcessorArchitecture="x64"/>
+  <Properties>
+    <DisplayName>Dropferry</DisplayName>
+    <PublisherDisplayName>PUBLISHER_NAME</PublisherDisplayName>
+    <Logo>images\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0"/>
+  </Dependencies>
+  <Resources>
+    <Resource Language="en-US"/>
+  </Resources>
+  <Applications>
+    <Application Id="Dropferry" Executable="Dropferry.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Dropferry" Description="Files between your phone and this PC"
+                          BackgroundColor="transparent" Square150x150Logo="images\Square150x150Logo.png"
+                          Square44x44Logo="images\Square44x44Logo.png"/>
+      <Extensions>
+        <!-- At login, without a window, so that files can always arrive. Can be turned off in Windows Settings. -->
+        <desktop:Extension Category="windows.startupTask" Executable="DropferryStart.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="DropferryStart" Enabled="true" DisplayName="Dropferry"/>
+        </desktop:Extension>
+        <!-- A click on a notification. Nothing from the link reaches the program: it only opens the window. -->
+        <uap3:Extension Category="windows.protocol">
+          <uap3:Protocol Name="dropferry-pc" Parameters="--open">
+            <uap:DisplayName>Dropferry</uap:DisplayName>
+          </uap3:Protocol>
+        </uap3:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Extensions>
+    <!-- Rules in a package cannot name addresses. lan.py itself refuses everybody outside private networks. -->
+    <desktop2:Extension Category="windows.firewallRules">
+      <desktop2:FirewallRules Executable="Dropferry.exe">
+        <desktop2:Rule Direction="in" IPProtocol="TCP" LocalPortMin="8918" LocalPortMax="8918" Profile="all"/>
+      </desktop2:FirewallRules>
+    </desktop2:Extension>
+    <desktop2:Extension Category="windows.firewallRules">
+      <desktop2:FirewallRules Executable="DropferryStart.exe">
+        <desktop2:Rule Direction="in" IPProtocol="TCP" LocalPortMin="8918" LocalPortMax="8918" Profile="all"/>
+      </desktop2:FirewallRules>
+    </desktop2:Extension>
+  </Extensions>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust"/>
+  </Capabilities>
+</Package>
