@@ -30,7 +30,7 @@ python -m venv .venv
 
 Tests: `python -m unittest test_app test_lan` in `pc/`. On Windows they use the clipboard.
 
-The installer on the website is `Dropferry-Setup.exe`, version 1.0.0. SHA-256: `c1d173a40f939a90fc11d50546e4eb35f933c1bb8d701d87ab34e17ecf4f18fb`
+The installer is `Dropferry-Setup.exe` under [Releases](https://github.com/fillus-dev/dropferry/releases), version 1.1.0. SHA-256: `bc5288618edc9c4e1d439074decd04739bc51ded319010dda7a139c333433c5b`
 
 ## License
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## PC 1.1.0 (not released yet)
+## PC 1.1.0 (30 December 2026)
 - Send files from Explorer's "Send to" menu
 - Paste screenshots, files and text with Ctrl+V
 - Settings, safety first: whether phones may set the clipboard, and disconnecting all devices at once. Also language (English, Norwegian, Thai), light or dark, movement, the folder for new files, notifications, start with Windows, the name of the PC and how long files wait for a phone
