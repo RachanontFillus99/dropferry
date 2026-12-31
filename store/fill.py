@@ -1,5 +1,5 @@
 """Fills in the App Store page from listing.json, or only shows what is there. It never submits anything.
-Usage: fill.py show | fill <build number>. Needs KEY_ID, ISSUER_ID and KEY_P8 like the TestFlight upload."""
+Usage: fill.py show | fill <build number> | notes (only the notes for the reviewer). Needs KEY_ID, ISSUER_ID and KEY_P8 like the TestFlight upload."""
 import base64
 import hashlib
 import json
@@ -108,6 +108,15 @@ def show():
             print(group["attributes"]["screenshotDisplayType"], a["fileName"], a["assetDeliveryState"])
 
 
+def fill_notes(listing):
+    notes = {"notes": "\n".join(listing["reviewNotes"]), "demoAccountRequired": False}
+    review = call("GET", f"/v1/appStoreVersions/{version['id']}/appStoreReviewDetail").get("data")
+    if review:
+        change("appStoreReviewDetails", review["id"], notes)
+    else:
+        make("appStoreReviewDetails", notes, appStoreVersion=("appStoreVersions", version["id"]))
+
+
 def fill(number):
     listing = json.loads((HERE / "listing.json").read_text(encoding="utf-8"))
     change("appInfoLocalizations", names["id"], {k: listing[k] for k in ("subtitle", "privacyPolicyUrl")})
@@ -120,12 +129,7 @@ def fill(number):
     # MANUAL: after Apple's yes the app waits until it is released by hand.
     change("appStoreVersions", version["id"], {"copyright": listing["copyright"], "releaseType": "MANUAL"},
            build=("builds", build["id"]))
-    notes = {"notes": "\n".join(listing["reviewNotes"]), "demoAccountRequired": False}
-    review = call("GET", f"/v1/appStoreVersions/{version['id']}/appStoreReviewDetail").get("data")
-    if review:
-        change("appStoreReviewDetails", review["id"], notes)
-    else:
-        make("appStoreReviewDetails", notes, appStoreVersion=("appStoreVersions", version["id"]))
+    fill_notes(listing)
     groups = {g["attributes"]["screenshotDisplayType"]: g["id"]
               for g in get(f"/v1/appStoreVersionLocalizations/{words['id']}/appScreenshotSets")}
     for kind, files in listing["pictures"].items():
@@ -148,5 +152,7 @@ def fill(number):
 
 if sys.argv[1] == "fill":
     fill(int(sys.argv[2]))
+elif sys.argv[1] == "notes":
+    fill_notes(json.loads((HERE / "listing.json").read_text(encoding="utf-8")))
 else:
     show()

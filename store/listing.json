@@ -30,14 +30,43 @@
     ]
   },
   "reviewNotes": [
-    "Dropferry has no accounts and no login. It normally works with our free Windows program (https://dropferry.fillus.no) on the same network.",
+    "Dropferry has no accounts and no login. To review it without a PC, tap \"Try it without a PC\" on the first screen.",
     "",
-    "To review it without a PC, open the app and tap \"Try it without a PC\" on the first screen. Sending, receiving, saving to Photos, sharing, filtering and selecting several files then work with example files, and nothing leaves the device. Settings > \"Stop trying\" ends it.",
+    "1. Screen recording",
+    "Sent with our reply in App Store Connect, from a physical device. It starts with launching the app and shows connecting to a Windows PC, sending a photo, receiving a file, saving it to Photos, and Settings. Dropferry has no accounts, so there is no registration, login or account deletion. It has no paid content.",
+    "About user-generated content: Dropferry has no feed, profiles, public sharing or chat, and users cannot find each other. It only moves the user's own files between their device and a PC they connected themselves. A new device gets in only after the user approves it on the PC, and it can be removed there at any time. There is therefore no public content to report.",
     "",
+    "2. Purpose and audience",
+    "Dropferry is for people who use an iPhone or iPad together with a Windows PC. It moves photos, videos, documents and folders between the two without a cable, an account or a cloud service. The files go straight from one device to the other over the user's own network, encrypted, so they stay private and there is no upload to a server.",
+    "",
+    "3. How to use the main features",
+    "Without a PC (fastest): open the app and tap \"Try it without a PC\". Sending, receiving, saving to Photos, sharing, filtering and selecting several files work with example files. Nothing leaves the device. Settings > \"Stop trying\" ends it. No login or sample files are needed.",
+    "With a PC: install the free Windows program from https://dropferry.fillus.no. Put both devices on the same network. On the PC choose \"Connect a phone or iPad\". In the app tap \"Scan QR code\", or pick the PC under Nearby. Approve the device on the PC. Then tap \"Send photos or videos\", or drop a file in the window on the PC to send it to the device.",
+    "",
+    "4. External services",
+    "None. The app uses no data providers, sign-in services, payment processors, analytics, advertising or AI services. It talks only to the user's own PC on the local network. Links in the app to our website open support and privacy pages.",
+    "",
+    "5. Regional differences",
+    "None. The app works the same in all regions.",
+    "",
+    "6. Regulated industry or protected material",
+    "Not applicable. The app is not in a regulated industry and includes no protected third-party material.",
+    "",
+    "7. In-App Purchase",
+    "None. The app is free.",
+    "",
+    "8. Permissions",
     "The local network permission is used only to find and reach the PC the user chooses. The camera is used only to scan the connection code. The Photos permission only adds pictures, and only when the user asks."
   ],
   "pictures": {
-    "APP_IPHONE_61": ["iPhone-1-dark.jpg", "iPhone-2-select.jpg", "iPhone-3-setup.jpg"],
-    "APP_IPAD_PRO_3GEN_129": ["iPad-1-main.jpg", "iPad-2-select.jpg"]
+    "APP_IPHONE_61": [
+      "iPhone-1-dark.jpg",
+      "iPhone-2-select.jpg",
+      "iPhone-3-setup.jpg"
+    ],
+    "APP_IPAD_PRO_3GEN_129": [
+      "iPad-1-main.jpg",
+      "iPad-2-select.jpg"
+    ]
   }
 }

@@ -8,7 +8,7 @@ on:
         type: boolean
         default: false
       build:
-        description: Build number to put in the store page
+        description: Build number to put in the store page. Empty fills in only the notes for the reviewer
         default: ""
 permissions:
   contents: read
@@ -24,6 +24,8 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
       - run: pip install -q cryptography==51.0.1
-      - if: inputs.fill
+      - if: inputs.fill && inputs.build
         run: python store/fill.py fill "$BUILD"
+      - if: inputs.fill && !inputs.build
+        run: python store/fill.py notes
       - run: python store/fill.py show
