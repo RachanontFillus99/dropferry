@@ -73,10 +73,14 @@ def english(items):
     return next(i for i in items if i["attributes"]["locale"] == "en-US")
 
 
-version = editable(get(f"/v1/apps/{APP}/appStoreVersions?filter[platform]=IOS"), "appVersionState")
+versions = get(f"/v1/apps/{APP}/appStoreVersions?filter[platform]=IOS")
+for item in versions:
+    print(item["attributes"]["versionString"], item["attributes"]["appVersionState"])
+version = editable(versions, "appVersionState")
 info = editable(get(f"/v1/apps/{APP}/appInfos"), "state")
 if not version or not info:
-    sys.exit("There is no version that can be edited")
+    print("There is no version that can be edited")
+    sys.exit(sys.argv[1] != "show")  # only looking is fine while Apple has it
 words = english(get(f"/v1/appStoreVersions/{version['id']}/appStoreVersionLocalizations"))
 names = english(get(f"/v1/appInfos/{info['id']}/appInfoLocalizations"))
 

@@ -23,7 +23,7 @@ permissions:
 jobs:
   build:
     if: github.event_name != 'schedule' || vars.TESTFLIGHT == 'on'
-    runs-on: macos-26
+    runs-on: xcode-27  # Apple wants the iOS 27 SDK from April 2027
     timeout-minutes: 30
     defaults:
       run:
@@ -133,7 +133,7 @@ jobs:
           }
           export APP=build/dd/Build/Products/Debug-iphonesimulator/PocketDrop.app
           # Each into its own file: the pictures are long lines that would get mixed up.
-          (trip "iPhone" pc 8918) > build/one.log 2>&1 & one=$!
+          (trip "iPhone 17" pc 8918) > build/one.log 2>&1 & one=$!
           [ "$STORE" = true ] && pad="iPad Pro 13" || pad="iPad mini"
           (trip "$pad" pc2 8919) > build/two.log 2>&1 & two=$!
           good=0; wait $one || good=1; wait $two || good=1
