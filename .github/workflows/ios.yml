@@ -24,7 +24,7 @@ jobs:
   build:
     if: github.event_name != 'schedule' || vars.TESTFLIGHT == 'on'
     runs-on: xcode-27  # Apple wants the iOS 27 SDK from April 2027
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: ios
@@ -51,26 +51,17 @@ jobs:
         run: >
           xcodebuild build -project PocketDrop.xcodeproj -scheme PocketDrop -derivedDataPath build/dd
           -destination 'generic/platform=iOS Simulator' CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual
-      - name: Start an iPhone and an iPad simulator
-        if: ${{ !inputs.only_upload }}
-        timeout-minutes: 12
-        env:
-          PAD: ${{ inputs.store_pictures && 'iPad Pro 13' || 'iPad mini' }}
-        run: |
-          version=$(xcrun --sdk iphonesimulator --show-sdk-version)
-          for kind in "iPhone 17" "$PAD"; do
-            id=$(xcrun simctl list devices available -j | jq -r --arg kind "$kind" --arg on "iOS-${version//./-}" \
-              '[.devices | to_entries[] | select(.key | endswith($on)) | .value[] | select(.name | startswith($kind))][0].udid')
-            echo "$(date +%T) $kind $id"
-            xcrun simctl bootstatus "$id" -b
-            echo "$id" >> build/simulators
-          done
       - name: Start the app on an iPhone and an iPad simulator and take pictures
         if: ${{ !inputs.only_upload }}
-        timeout-minutes: 14
+        timeout-minutes: 28
         env:
           STORE: ${{ inputs.store_pictures }}
         run: |
+          # With iOS 27 simctl waited for ever when two simulators ran at a time. So one by one, each command with a limit.
+          xcrun() {
+            limit=90; [ "$2" = bootstatus ] && limit=480
+            perl -e 'alarm shift; exec @ARGV' "$limit" /usr/bin/xcrun "$@" || { code=$?; echo "$(date +%T) $code: $*" >&2; return $code; }
+          }
           shoot() {  # simulator id, picture name; DEMO_SERVER shows the main screen without a PC
             echo "$(date +%T) $2"
             xcrun simctl terminate "$1" dev.fillus.pocketdrop 2>/dev/null || true
@@ -95,8 +86,13 @@ jobs:
             if ! grep -q ahoy "$pc/inbox/From the phone.txt"; then shoot_only "$1" "$2-failed"; return 1; fi
           }
           fresh_link() { rm -f "$pc/link"; sleep 2; rm -rf "$pc/inbox/"*; }
-          trip() {  # kind of device, folder of its PC server, port of that, simulator id
-            pc="$RUNNER_TEMP/$2" port=$3 name="${1// /-}" id=$4
+          version=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          trip() {  # kind of device, folder of its PC server, port of that, name for the pictures
+            pc="$RUNNER_TEMP/$2" port=$3 name=$4
+            id=$(xcrun simctl list devices available -j | jq -r --arg kind "$1" --arg on "iOS-${version//./-}" \
+              '[.devices | to_entries[] | select(.key | endswith($on)) | .value[] | select(.name | startswith($kind))][0].udid')
+            echo "$(date +%T) $1 $id"
+            xcrun simctl bootstatus "$id" -b
             xcrun simctl status_bar "$id" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 || true
             xcrun simctl install "$id" "$APP"
             xcrun simctl privacy "$id" grant photos-add dev.fillus.pocketdrop
@@ -145,18 +141,12 @@ jobs:
             for file in Welcome.txt Fjord.png; do
               find "$HOME/Library/Developer/CoreSimulator/Devices/$id/data/Containers/Data/Application" -path "*Documents/$file" | grep .
             done
+            xcrun simctl shutdown "$id"
           }
           export APP=build/dd/Build/Products/Debug-iphonesimulator/PocketDrop.app
-          # Each into its own file: the pictures are long lines that would get mixed up.
-          (trip iPhone pc 8918 "$(sed -n 1p build/simulators)") > build/one.log 2>&1 & one=$!
           [ "$STORE" = true ] && pad="iPad Pro 13" || pad="iPad mini"
-          (trip "$pad" pc2 8919 "$(sed -n 2p build/simulators)") > build/two.log 2>&1 & two=$!
-          good=0; wait $one || good=1; wait $two || good=1
-          cat build/one.log build/two.log
-          exit $good
-      - name: Show how far the simulators came
-        if: failure() || cancelled()
-        run: cut -c1-300 build/one.log build/two.log; xcrun simctl list devices booted; ps -axo etime,command | grep '[s]imctl ' | head
+          trip "iPhone 17" pc 8918 iPhone
+          trip "$pad" pc2 8919 "${pad// /-}"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: always()
         with:
