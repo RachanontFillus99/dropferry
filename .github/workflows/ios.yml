@@ -53,13 +53,13 @@ jobs:
           -destination 'generic/platform=iOS Simulator' CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual
       - name: Start the app on an iPhone and an iPad simulator and take pictures
         if: ${{ !inputs.only_upload }}
-        timeout-minutes: 28
+        timeout-minutes: 32
         env:
           STORE: ${{ inputs.store_pictures }}
         run: |
           # With iOS 27 simctl waited for ever when two simulators ran at a time. So one by one, each command with a limit.
           xcrun() {
-            limit=90; [ "$2" = bootstatus ] && limit=480
+            limit=90; case "$2" in bootstatus|install) limit=480;; esac  # slow for some minutes after the start
             perl -e 'alarm shift; exec @ARGV' "$limit" /usr/bin/xcrun "$@" || { code=$?; echo "$(date +%T) $code: $*" >&2; return $code; }
           }
           shoot() {  # simulator id, picture name; DEMO_SERVER shows the main screen without a PC
